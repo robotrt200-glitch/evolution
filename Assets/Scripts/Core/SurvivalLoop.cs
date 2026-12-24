@@ -1,173 +1,260 @@
 using UnityEngine;
 using System.Collections.Generic;
-using Evolution.Creatures;
+using static Evolution.Core.Sculpt;
 
 namespace Evolution.Core
 {
-    public sealed class SurvivalLoop : MonoBehaviour
+    public sealed partial class SurvivalLoop : MonoBehaviour
     {
-        private class Enemy
+        sealed class Animal
         {
-            public GameObject body;
-            public float hp, damage, speed, nextAttack;
-            public int gene;
+            public Organism rig;
+            public Vitality life;
+            public Vector3 pos, home, direction;
+            public int type, generation;
+            public float speed, power, attack, fed, breed, death, controlled, hunger, think;
+            public bool friend, credit, rare;
+            public bool Predator=>type==0||type==3||type==4;
+            public bool Allied=>friend||controlled>Time.time;
         }
-        private readonly List<Enemy> enemies = new List<Enemy>();
-        private Transform player;
-        private float hp = 100, maxHp = 100, damage = 20, nextAttack, nextSpawn;
-        private int[] genes = new int[3];
-        private int[] levels = new int[3];
-        private readonly string[] names = {"Когти", "Панцирь", "Регенерация"};
-        private bool cocoon;
-        private float regenTimer;
+        sealed class Effect
+        {
+            public Transform shape;
+            public Animal target;
+            public float ttl;
+            public bool gene;
+        }
+        readonly List<Animal> animals=new List<Animal>();
+        readonly List<Effect> effects=new List<Effect>();
+        readonly Lineage dna=new Lineage();
+        Camera view;
+        int[] Rank=>dna.rank;
+        readonly Animal hero=new Animal{type=6,friend=true};
+        PrototypeWorld world;
+        Transform shell;
+        bool cocoon;
+        float form, dash, dodge, skill, shot, spawn, noticeUntil;
+        Vector3 heading=Vector3.forward;
+        string notice;
+        const int Capacity=34;
+        static float Now=>Time.time;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Init()
+        static void Init()
         {
-            new GameObject("Survival Loop").AddComponent<SurvivalLoop>();
+            if(!FindFirstObjectByType<SurvivalLoop>())
+                new GameObject("Evolution").AddComponent<SurvivalLoop>();
         }
-        private void Update()
+        void Start()
         {
-            if (!player)
+            paint=new Material(Resources.Load<Shader>("Chitin"));
+            Load();
+            Rebuild();
+            world=new PrototypeWorld(hero.rig.root);
+            view=Camera.main;
+            var chrysalis=new Sculpt();
+            for(int i=0;i<10;i++)
             {
-                var controller = FindFirstObjectByType<CreatureController>();
-                if (!controller) return;
-                player = controller.transform;
-                for (int i=0;i<3;i++) { genes[i]=PlayerPrefs.GetInt("gene"+i); levels[i]=PlayerPrefs.GetInt("level"+i); }
-                ApplyStats(); hp=maxHp;
-                for (int i=0;i<9;i++) Spawn();
+                float a=i*Mathf.PI*.2f;
+                chrysalis.Oval(new Vector3(.66f*Mathf.Sin(a),.83f,.66f*Mathf.Cos(a)),.38f,1.08f,.38f,
+                    i%2==0?Ink(0x187272):Ink(0x66edcb,.6f));
             }
-            if (hp<=0) return;
-            if (Time.time>=nextSpawn && enemies.Count<12) { Spawn(); nextSpawn=Time.time+5; }
-            foreach (var e in enemies)
+            shell=chrysalis.Make(null,"Кокон");
+            shell.gameObject.SetActive(false);
+            for(int i=0;i<22;i++) Spawn(i%6,Ring(i<6?6+i:Random.Range(12,23)),0,false);
+            Tell("Охотьтесь и собирайте гены для кокона");
+        }
+        static Vector3 Ring(float r)
+        {
+            var a=Random.Range(0,6.283185f);
+            return new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*r;
+        }
+        void Load()
+        {
+            bool old=PlayerPrefs.GetInt("evo6")==0;
+            for(int i=0;i<6;i++)
             {
-                Vector3 delta=player.position-e.body.transform.position; delta.y=0;
-                float distance=delta.magnitude;
-                if(distance<18 && distance>1.8f)
-                    e.body.GetComponent<CharacterController>().Move(delta.normalized*e.speed*Time.deltaTime);
-                if(distance<=2.1f && Time.time>=e.nextAttack)
-                { hp=Mathf.Max(0,hp-e.damage*(cocoon?0.7f:1)); e.nextAttack=Time.time+1.5f; }
+                dna.stock[i]=PlayerPrefs.GetInt("gene"+i);
+                Rank[i]=PlayerPrefs.GetInt("level"+i);
             }
-            if(Time.time>=regenTimer)
-            { hp=Mathf.Min(maxHp,hp+levels[2]*2); regenTimer=Time.time+1; }
-        }
-        private void Spawn()
-        {
-            int type=Random.Range(0,3);
-            var body=GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            Vector2 pos=Random.insideUnitCircle.normalized*Random.Range(18f,35f);
-            body.transform.position=new Vector3(pos.x,1,pos.y);
-            Destroy(body.GetComponent<CapsuleCollider>());
-            body.AddComponent<CharacterController>();
-            body.name=names[type]+" creature";
-            body.GetComponent<Renderer>().material.color=new[]{new Color(1f,0.27f,0.17f),new Color(0.85f,0.55f,1f),new Color(0.74f,0.97f,0.18f)}[type];
-            enemies.Add(new Enemy{body=body,hp=35+type*15,damage=5+type*2,speed=2+type*0.4f,gene=type});
-        }
-        private void Attack()
-        {
-            if(cocoon || Time.time<nextAttack) return;
-            nextAttack=Time.time+0.6f;
-            Enemy nearest=null; float range=3f;
-            foreach(var e in enemies)
+            dna.legacyRegen=PlayerPrefs.GetInt("regen",old?Rank[2]:0);
+            if(old)
             {
-                float d=Vector3.Distance(player.position,e.body.transform.position);
-                if(d<range){range=d;nearest=e;}
+                dna.legacyRegen+=dna.stock[2];
+                dna.stock[2]=Rank[2]=0;
             }
-            if(nearest==null)return;
-            nearest.hp-=damage;
-            if(nearest.hp<=0)
-            { genes[nearest.gene]++; Destroy(nearest.body); enemies.Remove(nearest); Save(); }
+            dna.rare=PlayerPrefs.GetInt("rare");
+            dna.unique=PlayerPrefs.GetInt("unique")!=0;
+            Save();
         }
-        private void ApplyStats()
-        { damage=20+levels[0]*8; maxHp=100+levels[1]*25; }
-        private void Save()
+        void Save()
         {
-            for(int i=0;i<3;i++){PlayerPrefs.SetInt("gene"+i,genes[i]);PlayerPrefs.SetInt("level"+i,levels[i]);}
+            for(int i=0;i<6;i++)
+            {
+                PlayerPrefs.SetInt("gene"+i,dna.stock[i]);
+                PlayerPrefs.SetInt("level"+i,Rank[i]);
+            }
+            PlayerPrefs.SetInt("evo6",1);
+            PlayerPrefs.SetInt("regen",dna.legacyRegen);
+            PlayerPrefs.SetInt("rare",dna.rare);
+            PlayerPrefs.SetInt("unique",dna.unique?1:0);
             PlayerPrefs.Save();
         }
-        private void ToggleCocoon()
+        void Rebuild()
         {
-            cocoon=!cocoon;
-            var controller=player.GetComponent<CreatureController>();
-            controller.SetMovement(Vector2.zero);
-            controller.enabled=!cocoon;
-            player.GetComponent<Renderer>().material.color=cocoon ? Color.yellow : PrototypeWorld.PlayerColor;
+            if(hero.rig!=null) Release(hero.rig.root);
+            hero.rig=new Organism(6,Rank,dna.unique?1.32f:1.13f);
+            hero.rig.root.position=hero.pos;
+            if(world!=null) view.GetComponent<CameraFollow>().target=hero.rig.root;
+            hero.life=new Vitality(100+25*Rank[1]+(dna.unique?55:0)){armour=Rank[1]*1.3f,immunity=1.5f};
+            hero.speed=5.4f+Rank[0]*.37f-Rank[1]*.14f;
+            hero.power=22+8*Rank[0];
         }
-        private GUIStyle label;
-        private GUIStyle button;
-
-        private static void Fill(Rect area, Color tint)
+        void Spawn(int type,Vector3 p,int generation,bool ally)
         {
-            var previous = GUI.color;
-            GUI.color = tint;
-            GUI.DrawTexture(area, Texture2D.whiteTexture);
-            GUI.color = previous;
+            if(animals.Count>=Capacity) return;
+            bool rare=!ally && Random.value<.14f;
+            float size=ally?.62f:(type==1?1.11f:.85f)+.04f*generation+(rare?.2f:0);
+            var a=new Animal{type=type,friend=ally,rare=rare,generation=generation,
+                pos=world.Walk(p),home=p,rig=new Organism(type,null,size),
+                speed=(type==1?1.55f:2.35f)+generation*.15f,
+                power=(ally?10+Rank[5]*3:6+type)+generation,
+                life=new Vitality((type==1?69:41)+7*generation+(rare?18:0)),
+                breed=Now+Random.Range(18,37),fed=Now,hunger=Random.value*7};
+            a.rig.root.position=a.pos;
+            animals.Add(a);
         }
-
-        private bool ActionButton(Rect area, string title, Color tint)
+        void Tell(string s){notice=s; noticeUntil=Now+3;}
+        void EffectTo(Vector3 from,Animal target,bool gene,int color)
         {
-            Fill(area, tint);
-            return GUI.Button(area, title, button);
+            var s=new Sculpt();
+            s.Oval(Vector3.zero,.16f,.16f,.2f,Ink(color,1));
+            for(int i=0;i<5;i++) s.Oval(Ring(.26f),.055f,.065f,.052f,Ink(color,1));
+            var obj=s.Make(null,gene?"Геном":"Кислота");
+            obj.position=from+Vector3.up*.62f;
+            effects.Add(new Effect{shape=obj,target=target,ttl=2,gene=gene});
         }
-
-        private void OnGUI()
+        void Effects(float dt)
         {
-            if (!player) return;
-            Rect safe = Screen.safeArea;
-            float s = Mathf.Min(safe.height / 720f, safe.width / 1024f);
-            if (s <= 0) return;
-            float left = safe.xMin, top = Screen.height - safe.yMax;
-            Rect Box(float x, float y, float width, float height) =>
-                new Rect(left + x*s, top + y*s, width*s, height*s);
-            float w = safe.width/s, h = safe.height/s;
-            if (label == null)
+            for(int i=effects.Count-1;i>=0;i--)
             {
-                label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter };
-                label.normal.textColor = Color.white;
-                button = new GUIStyle(label) { fontStyle = FontStyle.Bold };
-                button.active.textColor = Color.yellow;
+                var e=effects[i];
+                var end=e.target.pos+Vector3.up*.6f;
+                e.shape.position=Vector3.MoveTowards(e.shape.position,end,dt*16);
+                e.shape.Rotate(0,dt*430,0);
+                if((e.ttl-=dt)>0 && (e.shape.position-end).sqrMagnitude>.04f && e.target.life.Alive) continue;
+                if(!e.gene && e.ttl>0 && hero.life.Alive && e.target.life.Alive)
+                    Strike(hero,e.target,15+Rank[2]*8,true);
+                Release(e.shape); effects.RemoveAt(i);
             }
-            Color panel = new Color(0.025f, 0.055f, 0.09f, 0.96f);
-            Color teal = new Color(0.04f, 0.34f, 0.34f);
-            Fill(Box(18,18,302,100), panel);
-            label.fontSize = Mathf.RoundToInt(19*s);
-            GUI.Label(Box(25,21,288,30), "EVOLUTION   " + Application.version + " Alpha", label);
-            label.fontSize = button.fontSize = Mathf.RoundToInt(26*s);
-            GUI.Label(Box(25,51,288,36), "Здоровье  " + Mathf.CeilToInt(hp) + " / " + maxHp, label);
-            Fill(Box(36,94,266,10), Color.gray);
-            Fill(Box(36,94,266*Mathf.Clamp01(hp/maxHp),10), PrototypeWorld.PlayerColor);
-            if (hp <= 0)
+        }
+        void Strike(Animal a,Animal b,float damage,bool acid=false)
+        {
+            bool mine=a==hero;
+            bool cut=mine?Rank[0]>0:a.type==0;
+            bool toxic=acid || (mine?Rank[2]>0:a.type==2);
+            if(a.life.claw>0) damage*=.55f;
+            if(b==hero && !hero.life.Alive) return;
+            if(!b.life.Hit(damage,Random.value<.5f,toxic,cut,
+                a.type==4?.45f:(mine&&Rank[4]>0?.18f:0))) return;
+            a.fed=Now; a.hunger=0;
+            if(a.Allied && b!=hero) b.credit=true;
+            if(mine && Rank[3]>0) a.life.hp=Mathf.Min(a.life.max,a.life.hp+2*Rank[3]);
+            if(b==hero && cocoon){Wrap(false);Tell("Удар прервал формирование кокона");}
+        }
+        Animal Nearest(float range)
+        {
+            Animal best=null;
+            foreach(var b in animals)
             {
-                if (ActionButton(Box(w/2-160,h/2-44,320,88), "Возродиться", teal))
+                if(!b.life.Alive||b.Allied) continue;
+                float d=Vector3.Distance(hero.pos,b.pos);
+                if(d<range){best=b;range=d;}
+            }
+            return best;
+        }
+        void Action(int id)
+        {
+            if(!hero.life.Alive || hero.life.stun>0 || cocoon) return;
+            if(id==0 && Now>=hero.attack)
+            {
+                hero.attack=Now+.46f;
+                var b=Nearest(3.1f);
+                if(b!=null)
                 {
-                    if (cocoon) ToggleCocoon();
-                    player.position = Vector3.up;
-                    hp = maxHp;
+                    FaceTarget(hero,b.pos-hero.pos);
+                    Strike(hero,b,hero.power);
+                    foreach(var other in animals)
+                        if(other!=b && !other.Allied && other.life.Alive && (other.pos-hero.pos).sqrMagnitude<5)
+                            Strike(hero,other,hero.power*.56f);
                 }
+            }
+            if(id==1 && Now>=dodge)
+            {
+                dodge=Now+2.6f; dash=Now+.19f; hero.life.immunity=.32f;
+            }
+            if(id==2 && Now>=shot)
+            {
+                var b=Nearest(13);
+                if(b==null){Tell("Нет цели в радиусе плевка");return;}
+                shot=Now+2.8f;
+                EffectTo(hero.pos,b,false,0xaffb48);
+            }
+            if(id==3 && Now>=skill)
+            {
+                if(Rank[4]+Rank[5]==0){Tell("Нужны гены псионика или роя");return;}
+                bool used=false;
+                var b=Nearest(10);
+                if(Rank[4]>0 && b!=null){b.controlled=Now+5+Rank[4]*2;used=true;}
+                if(Rank[5]>0 && animals.Count<Capacity)
+                {
+                    int count=animals.FindAll(x=>x.friend&&x.life.Alive).Count;
+                    if(count<Rank[5]+1){Spawn(5,hero.pos+Ring(2),0,true);used=true;}
+                }
+                if(used) skill=Now+9;
+                else Tell("Нет цели или достигнут предел роя");
+            }
+            if(id==4 && Now>=dash) Wrap(true);
+        }
+        void Wrap(bool on)
+        {
+            cocoon=on; form=Now+1.25f; finger=-1;
+            shell.gameObject.SetActive(on);
+            if(on) shell.position=hero.pos;
+        }
+        static void FaceTarget(Animal a,Vector3 v)
+        {
+            v.y=0;
+            if(v.sqrMagnitude>.0001f) a.rig.root.rotation=Quaternion.LookRotation(v);
+        }
+        void Move(Animal a,Vector3 velocity,float dt)
+        {
+            velocity.y=0;
+            if(a.life.stun>0) velocity=Vector3.zero;
+            if(a.life.leg>0) velocity*=.48f;
+            a.pos=world.Walk(a.pos+velocity*dt);
+            a.rig.root.position=a.pos;
+            if(velocity.sqrMagnitude>.01f) FaceTarget(a,velocity);
+            float snap=Mathf.Clamp01((a.attack-Now-(a==hero?.18f:.95f))*4);
+            a.rig.Pose(velocity.magnitude,snap,0,a.life.claw>0,a==hero&&cocoon);
+        }
+        void Update()
+        {
+            float dt=Mathf.Min(.08f,Time.deltaTime);
+            world.Tick(hero.pos);
+            hero.life.Tick(dt,2*dna.legacyRegen+(dna.unique?3:0));
+            if(!hero.life.Alive)
+            {
+                if(cocoon) Wrap(false);
+                hero.rig.Pose(0,0,1,false,false);
                 return;
             }
-            if (!cocoon && ActionButton(Box(w-210,h-138,184,112), "Атака", new Color(0.59f,0.18f,0.11f)))
-                Attack();
-            if (ActionButton(Box(w-210,h-252,184,98), cocoon ? "Выйти" : "Кокон", teal))
-                ToggleCocoon();
-            if (!cocoon) return;
-            float x = w/2 - 270, y = h/2 - 178;
-            Fill(Box(x,y,540,356), panel);
-            GUI.Label(Box(x,y+6,540,62), "Эволюция", label);
-            button.fontSize = Mathf.RoundToInt(23*s);
-            for (int i=0; i<3; i++)
-            {
-                string title = names[i] + "   ·   Ур. " + levels[i] + "   ·   Генов " + genes[i];
-                if (ActionButton(Box(x+20,y+72+i*90,500,78), title, genes[i]>0 ? teal : new Color(0.20f,0.23f,0.27f)) && genes[i]>0)
-                {
-                    genes[i]--;
-                    levels[i]++;
-                    ApplyStats();
-                    hp=maxHp;
-                    Save();
-                    ToggleCocoon();
-                    break;
-                }
-            }
+            var input=Controls();
+            if(input.sqrMagnitude>.01f) heading=input.normalized;
+            Move(hero,cocoon?Vector3.zero:Now<dash?heading*22:input*hero.speed,dt);
+            if(cocoon) shell.localScale=Vector3.one*Mathf.Clamp(1.35f-(form-Now),.12f,1.35f);
+            Effects(dt);
+            Ecology(dt);
         }
     }
 }
