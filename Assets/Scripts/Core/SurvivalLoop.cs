@@ -17,7 +17,7 @@ namespace Evolution.Core
         private float hp = 100, maxHp = 100, damage = 20, nextAttack, nextSpawn;
         private int[] genes = new int[3];
         private int[] levels = new int[3];
-        private readonly string[] names = {"Claws", "Carapace", "Regeneration"};
+        private readonly string[] names = {"Когти", "Панцирь", "Регенерация"};
         private bool cocoon;
         private float regenTimer;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -59,7 +59,7 @@ namespace Evolution.Core
             Destroy(body.GetComponent<CapsuleCollider>());
             body.AddComponent<CharacterController>();
             body.name=names[type]+" creature";
-            body.GetComponent<Renderer>().material.color=new[]{Color.red,Color.gray,Color.green}[type];
+            body.GetComponent<Renderer>().material.color=new[]{new Color(1f,0.27f,0.17f),new Color(0.85f,0.55f,1f),new Color(0.74f,0.97f,0.18f)}[type];
             enemies.Add(new Enemy{body=body,hp=35+type*15,damage=5+type*2,speed=2+type*0.4f,gene=type});
         }
         private void Attack()
@@ -90,28 +90,82 @@ namespace Evolution.Core
             var controller=player.GetComponent<CreatureController>();
             controller.SetMovement(Vector2.zero);
             controller.enabled=!cocoon;
-            player.GetComponent<Renderer>().material.color=cocoon?Color.yellow:Color.white;
+            player.GetComponent<Renderer>().material.color=cocoon ? Color.yellow : PrototypeWorld.PlayerColor;
         }
+        private GUIStyle label;
+        private GUIStyle button;
+
+        private static void Fill(Rect area, Color tint)
+        {
+            var previous = GUI.color;
+            GUI.color = tint;
+            GUI.DrawTexture(area, Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
+        private bool ActionButton(Rect area, string title, Color tint)
+        {
+            Fill(area, tint);
+            return GUI.Button(area, title, button);
+        }
+
         private void OnGUI()
         {
-            if(!player)return;
-            float w=Screen.width,h=Screen.height,b=Mathf.Max(70,h*0.13f);
-            GUI.Label(new Rect(16,45,300,30),"HP: "+Mathf.CeilToInt(hp)+" / "+maxHp);
-            if(hp<=0)
+            if (!player) return;
+            Rect safe = Screen.safeArea;
+            float s = Mathf.Min(safe.height / 720f, safe.width / 1024f);
+            if (s <= 0) return;
+            float left = safe.xMin, top = Screen.height - safe.yMax;
+            Rect Box(float x, float y, float width, float height) =>
+                new Rect(left + x*s, top + y*s, width*s, height*s);
+            float w = safe.width/s, h = safe.height/s;
+            if (label == null)
             {
-                if(GUI.Button(new Rect(w/2-90,h/2-30,180,60),"Respawn"))
-                { if(cocoon)ToggleCocoon(); player.position=Vector3.up; hp=maxHp; }
+                label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter };
+                label.normal.textColor = Color.white;
+                button = new GUIStyle(label) { fontStyle = FontStyle.Bold };
+                button.active.textColor = Color.yellow;
+            }
+            Color panel = new Color(0.025f, 0.055f, 0.09f, 0.96f);
+            Color teal = new Color(0.04f, 0.34f, 0.34f);
+            Fill(Box(18,18,302,100), panel);
+            label.fontSize = Mathf.RoundToInt(19*s);
+            GUI.Label(Box(25,21,288,30), "EVOLUTION   " + Application.version + " Alpha", label);
+            label.fontSize = button.fontSize = Mathf.RoundToInt(26*s);
+            GUI.Label(Box(25,51,288,36), "Здоровье  " + Mathf.CeilToInt(hp) + " / " + maxHp, label);
+            Fill(Box(36,94,266,10), Color.gray);
+            Fill(Box(36,94,266*Mathf.Clamp01(hp/maxHp),10), PrototypeWorld.PlayerColor);
+            if (hp <= 0)
+            {
+                if (ActionButton(Box(w/2-160,h/2-44,320,88), "Возродиться", teal))
+                {
+                    if (cocoon) ToggleCocoon();
+                    player.position = Vector3.up;
+                    hp = maxHp;
+                }
                 return;
             }
-            if(!cocoon && GUI.Button(new Rect(w-b-20,h-b-20,b,b),"Attack"))Attack();
-            if(GUI.Button(new Rect(w-b-20,h-2*b-30,b,b),cocoon?"Exit":"Cocoon"))ToggleCocoon();
-            if(cocoon)
+            if (!cocoon && ActionButton(Box(w-210,h-138,184,112), "Атака", new Color(0.59f,0.18f,0.11f)))
+                Attack();
+            if (ActionButton(Box(w-210,h-252,184,98), cocoon ? "Выйти" : "Кокон", teal))
+                ToggleCocoon();
+            if (!cocoon) return;
+            float x = w/2 - 270, y = h/2 - 178;
+            Fill(Box(x,y,540,356), panel);
+            GUI.Label(Box(x,y+6,540,62), "Эволюция", label);
+            button.fontSize = Mathf.RoundToInt(23*s);
+            for (int i=0; i<3; i++)
             {
-                GUI.Box(new Rect(w/2-130,50,260,220),"Evolution");
-                for(int i=0;i<3;i++)
+                string title = names[i] + "   ·   Ур. " + levels[i] + "   ·   Генов " + genes[i];
+                if (ActionButton(Box(x+20,y+72+i*90,500,78), title, genes[i]>0 ? teal : new Color(0.20f,0.23f,0.27f)) && genes[i]>0)
                 {
-                    if(GUI.Button(new Rect(w/2-120,85+i*55,240,48),names[i]+" Lv."+levels[i]+" | Genes: "+genes[i]) && genes[i]>0)
-                    {genes[i]--;levels[i]++;ApplyStats();hp=maxHp;Save();ToggleCocoon();break;}
+                    genes[i]--;
+                    levels[i]++;
+                    ApplyStats();
+                    hp=maxHp;
+                    Save();
+                    ToggleCocoon();
+                    break;
                 }
             }
         }
