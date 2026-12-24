@@ -14,6 +14,9 @@ namespace Evolution.Editor
         public void OnPreprocessBuild(BuildReport report)
         {
             PlayerSettings.productName = "Evolution";
+            PlayerSettings.bundleVersion = "0.1.0";
+            PlayerSettings.Android.bundleVersionCode = 10;
+            PlayerSettings.defaultInterfaceOrientation = UnityEngine.UIOrientation.LandscapeLeft;
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Android, "com.evolution.prototype");
         }
 
