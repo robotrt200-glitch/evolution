@@ -1,6 +1,13 @@
-name: Android prototype
+name: Evolution Android
+run-name: Evolution ${{ inputs.version }}
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Release version
+        required: true
+        default: '0.1.0 Alpha'
+        type: string
 permissions:
   contents: read
 jobs:
@@ -23,6 +30,6 @@ jobs:
           buildMethod: Evolution.Editor.PrototypeBuild.Build
       - uses: actions/upload-artifact@v4
         with:
-          name: Evolution-Android
+          name: Evolution-${{ inputs.version }}
           path: build/Android
           if-no-files-found: error
