@@ -29,11 +29,13 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           targetPlatform: Android
+          androidTargetSdkVersion: AndroidApiLevel35
+          versioning: None
           androidExportType: androidPackage
           buildName: Evolution
           buildMethod: Evolution.Editor.PrototypeBuild.Build
       - uses: actions/upload-artifact@v4
         with:
           name: Evolution-${{ inputs.version || '0.1.0 Alpha' }}
-          path: build/Android
+          path: build/Android/Evolution.apk
           if-no-files-found: error
