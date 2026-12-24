@@ -1,5 +1,5 @@
 name: Evolution Android
-run-name: Evolution ${{ inputs.version }}
+run-name: Evolution ${{ inputs.version || '0.1.0 Alpha' }}
 on:
   workflow_dispatch:
     inputs:
@@ -8,6 +8,10 @@ on:
         required: true
         default: '0.1.0 Alpha'
         type: string
+  push:
+    branches: [main]
+    paths:
+      - '.github/build-request.txt'
 permissions:
   contents: read
 jobs:
@@ -30,6 +34,6 @@ jobs:
           buildMethod: Evolution.Editor.PrototypeBuild.Build
       - uses: actions/upload-artifact@v4
         with:
-          name: Evolution-${{ inputs.version }}
+          name: Evolution-${{ inputs.version || '0.1.0 Alpha' }}
           path: build/Android
           if-no-files-found: error
