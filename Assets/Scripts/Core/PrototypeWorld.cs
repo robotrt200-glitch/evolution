@@ -70,7 +70,7 @@ namespace Evolution.Core
         }
         private void OnGUI()
         {
-            GUI.Label(new Rect(16, 16, 300, 40), "EVOLUTION | Prototype 0.0.1");
+            GUI.Label(new Rect(16, 16, 300, 40), "EVOLUTION | " + Application.version + " Alpha");
             if (finger == -1) return;
             float radius = Screen.height * 0.12f;
             GUI.Box(new Rect(origin.x-radius, Screen.height-origin.y-radius, radius*2, radius*2), "");
