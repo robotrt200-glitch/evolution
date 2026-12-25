@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 using static Evolution.Core.Sculpt;
+using static Evolution.Core.Adaptation;
 
 namespace Evolution.Core
 {
@@ -11,10 +12,15 @@ namespace Evolution.Core
             public Organism rig;
             public Vitality life;
             public Vector3 pos, home, direction;
-            public int type, generation;
+            public int type,generation,family,region,role,faction;
+            public bool boss;
+            public bool Flying=>family==5||family==11;
+            public bool Buried=>family==6 && Time.time%7f<2.8f;
+            public bool Hidden=>family==3 && Time.time%8f<3;
+            public float special;
             public float speed, power, attack, fed, breed, death, controlled, hunger, think;
             public bool friend, credit, rare;
-            public bool Predator=>type==0||type==3||type==4;
+            public bool Predator=>boss||faction>0||type==0||type==3||type==4;
             public bool Allied=>friend||controlled>Time.time;
         }
         sealed class Effect
@@ -49,6 +55,7 @@ namespace Evolution.Core
         {
             paint=new Material(Resources.Load<Shader>("Chitin"));
             Load();
+            ReadRecord();
             Rebuild();
             world=new PrototypeWorld(hero.rig.root);
             view=Camera.main;
@@ -61,7 +68,7 @@ namespace Evolution.Core
             }
             shell=chrysalis.Make(null,"Кокон");
             shell.gameObject.SetActive(false);
-            for(int i=0;i<22;i++) Spawn(i%6,Ring(i<6?6+i:Random.Range(12,23)),0,false);
+            Restore();
             Tell("Охотьтесь и собирайте гены для кокона");
         }
         static Vector3 Ring(float r)
@@ -85,7 +92,6 @@ namespace Evolution.Core
             }
             dna.rare=PlayerPrefs.GetInt("rare");
             dna.unique=PlayerPrefs.GetInt("unique")!=0;
-            Save();
         }
         void Save()
         {
@@ -98,31 +104,43 @@ namespace Evolution.Core
             PlayerPrefs.SetInt("regen",dna.legacyRegen);
             PlayerPrefs.SetInt("rare",dna.rare);
             PlayerPrefs.SetInt("unique",dna.unique?1:0);
-            PlayerPrefs.Save();
+            Snapshot();
         }
         void Rebuild()
         {
             if(hero.rig!=null) Release(hero.rig.root);
-            hero.rig=new Organism(6,Rank,dna.unique?1.32f:1.13f);
+            float size=(dna.unique?1.23f:1f)+.099f*StageNow;
+            hero.rig=new Organism(6,Rank,size,Part(8)>0?5:Part(6)>0?1:Part(5)>0?3:0,zone,state.parts);
             hero.rig.root.position=hero.pos;
             if(world!=null) view.GetComponent<CameraFollow>().target=hero.rig.root;
-            hero.life=new Vitality(100+25*Rank[1]+(dna.unique?55:0)){armour=Rank[1]*1.3f,immunity=1.5f};
-            hero.speed=5.4f+Rank[0]*.37f-Rank[1]*.14f;
-            hero.power=22+8*Rank[0];
+            hero.life=new Vitality(100+25*Rank[1]+(dna.unique?55:0)+18*StageNow+12*Part(2)){armour=Rank[1]*1.3f+Part(6)+.45f*BonusFor(1),immunity=1.5f};
+            hero.speed=5.4f+.13f*BonusFor(5)+.22f*Part(4)+Rank[0]*.37f-Rank[1]*.14f;
+            hero.power=22+state.trophies*2+8*Rank[0]+4*StageNow+2*BonusFor(0)+3*Part(1);
         }
-        void Spawn(int type,Vector3 p,int generation,bool ally)
+        Animal Spawn(int family,Vector3 p,int generation,bool ally,int role=1,int faction=0,bool boss=false,int origin=-1,bool? savedRare=null)
         {
-            if(animals.Count>=Capacity) return;
-            bool rare=!ally && Random.value<.14f;
+            if(animals.Count>=Capacity) return null;
+            int region=origin<0?PrototypeWorld.Zone(p):origin;
+            int type=Variant.Gene[family];
+            bool rare=savedRare??(!ally && (boss||Random.value<.14f));
             float size=ally?.62f:(type==1?1.11f:.85f)+.04f*generation+(rare?.2f:0);
-            var a=new Animal{type=type,friend=ally,rare=rare,generation=generation,
-                pos=world.Walk(p),home=p,rig=new Organism(type,null,size),
+            if(boss) size=2.15f+.08f*region;
+            else if(family==7) size*=1.33f;
+            var a=new Animal{family=family,region=region,role=role,faction=faction,boss=boss,type=type,friend=ally,rare=rare,generation=generation,
+                pos=world.Walk(p),home=p,rig=new Organism(type,null,size,family,region),
                 speed=(type==1?1.55f:2.35f)+generation*.15f,
                 power=(ally?10+Rank[5]*3:6+type)+generation,
                 life=new Vitality((type==1?69:41)+7*generation+(rare?18:0)),
                 breed=Now+Random.Range(18,37),fed=Now,hunger=Random.value*7};
+            a.speed+=.14f*(region%3)+(family==0?.79f:0)+(role==2?.86f:0);
+            a.power+=region/3+(boss?9:0)+(ally&&role==1?7:0);
+            a.life.max+=region*3+(boss?250+region*19:0)+(family==7?38:0);
+            a.life.hp=a.life.max;
+            a.life.armour=family==1||family==7?3:0;
             a.rig.root.position=a.pos;
+            BranchTrait(a);
             animals.Add(a);
+            return a;
         }
         void Tell(string s){notice=s; noticeUntil=Now+3;}
         void EffectTo(Vector3 from,Animal target,bool gene,int color)
@@ -144,7 +162,7 @@ namespace Evolution.Core
                 e.shape.Rotate(0,dt*430,0);
                 if((e.ttl-=dt)>0 && (e.shape.position-end).sqrMagnitude>.04f && e.target.life.Alive) continue;
                 if(!e.gene && e.ttl>0 && hero.life.Alive && e.target.life.Alive)
-                    Strike(hero,e.target,15+Rank[2]*8,true);
+                    Strike(hero,e.target,15+Rank[2]*8+3*BonusFor(2),true);
                 Release(e.shape); effects.RemoveAt(i);
             }
         }
@@ -153,6 +171,8 @@ namespace Evolution.Core
             bool mine=a==hero;
             bool cut=mine?Rank[0]>0:a.type==0;
             bool toxic=acid || (mine?Rank[2]>0:a.type==2);
+            if(b.Buried&&!acid) return;
+            if(mine) Play(0);
             if(a.life.claw>0) damage*=.55f;
             if(b==hero && !hero.life.Alive) return;
             if(!b.life.Hit(damage,Random.value<.5f,toxic,cut,
@@ -167,7 +187,7 @@ namespace Evolution.Core
             Animal best=null;
             foreach(var b in animals)
             {
-                if(!b.life.Alive||b.Allied) continue;
+                if(!b.life.Alive||b.Allied||(b.Hidden&&(b.pos-hero.pos).sqrMagnitude>9)) continue;
                 float d=Vector3.Distance(hero.pos,b.pos);
                 if(d<range){best=b;range=d;}
             }
@@ -178,8 +198,9 @@ namespace Evolution.Core
             if(!hero.life.Alive || hero.life.stun>0 || cocoon) return;
             if(id==0 && Now>=hero.attack)
             {
-                hero.attack=Now+.46f;
-                var b=Nearest(3.1f);
+                hero.attack=Now+.46f-Part(3)*.035f;
+                Siege(hero.power,hero.pos);
+                var b=Nearest(3.1f+.24f*Part(5));
                 if(b!=null)
                 {
                     FaceTarget(hero,b.pos-hero.pos);
@@ -191,11 +212,13 @@ namespace Evolution.Core
             }
             if(id==1 && Now>=dodge)
             {
+                if(state.stamina<22){Tell("Мало выносливости");return;}
+                state.stamina-=22; Play(1);
                 dodge=Now+2.6f; dash=Now+.19f; hero.life.immunity=.32f;
             }
             if(id==2 && Now>=shot)
             {
-                var b=Nearest(13);
+                var b=Nearest(13+Part(0));
                 if(b==null){Tell("Нет цели в радиусе плевка");return;}
                 shot=Now+2.8f;
                 EffectTo(hero.pos,b,false,0xaffb48);
@@ -205,11 +228,11 @@ namespace Evolution.Core
                 if(Rank[4]+Rank[5]==0){Tell("Нужны гены псионика или роя");return;}
                 bool used=false;
                 var b=Nearest(10);
-                if(Rank[4]>0 && b!=null){b.controlled=Now+5+Rank[4]*2;used=true;}
+                if(Rank[4]>0 && b!=null){b.controlled=Now+5+Rank[4]*2+BonusFor(4);used=true;}
                 if(Rank[5]>0 && animals.Count<Capacity)
                 {
                     int count=animals.FindAll(x=>x.friend&&x.life.Alive).Count;
-                    if(count<Rank[5]+1){Spawn(5,hero.pos+Ring(2),0,true);used=true;}
+                    if(count<Mathf.Min(Limit(state.tier),Rank[5]+1)){Spawn(5,hero.pos+Ring(2),0,true);used=true;}
                 }
                 if(used) skill=Now+9;
                 else Tell("Нет цели или достигнут предел роя");
@@ -232,23 +255,35 @@ namespace Evolution.Core
             velocity.y=0;
             if(a.life.stun>0) velocity=Vector3.zero;
             if(a.life.leg>0) velocity*=.48f;
-            a.pos=world.Walk(a.pos+velocity*dt);
+            if(PrototypeWorld.Zone(a.pos)==5 && !a.Flying && a.family!=8 && (a!=hero || Part(9)==0)) velocity*=.74f;
+            if(a==hero&&Beast&&state.satiety<15)velocity*=.78f;
+            bool airborne=a==hero?Part(8)>0&&Now<dash:a.Flying||a.Buried;
+            if(a.family==8&&PrototypeWorld.Zone(a.pos)==5) velocity*=1.5f;
+            Vector3 next=a.pos+velocity*dt;
+            a.pos=airborne?next:world.Walk(next);
+            if(airborne) a.pos.y=PrototypeWorld.Height(a.pos);
             a.rig.root.position=a.pos;
+            float lift=airborne?(a.Buried?-.76f:.82f+.15f*Mathf.Sin(Now*6)):0;
+            if(a==hero&&Beast&&Now<dash&&!airborne) lift=.63f*Mathf.Sin((dash-Now)*16);
+            a.rig.Lift(lift);
             if(velocity.sqrMagnitude>.01f) FaceTarget(a,velocity);
             float snap=Mathf.Clamp01((a.attack-Now-(a==hero?.18f:.95f))*4);
             a.rig.Pose(velocity.magnitude,snap,0,a.life.claw>0,a==hero&&cocoon);
         }
         void Update()
         {
+            if(page!=0) return;
             float dt=Mathf.Min(.08f,Time.deltaTime);
+            world.clock=state.clock;
             world.Tick(hero.pos);
-            hero.life.Tick(dt,2*dna.legacyRegen+(dna.unique?3:0));
+            hero.life.Tick(dt,2*dna.legacyRegen+.21f*BonusFor(3)+.4f*Part(7)+(NearBase?2:0)+(dna.unique?3:0));
             if(!hero.life.Alive)
             {
                 if(cocoon) Wrap(false);
                 hero.rig.Pose(0,0,1,false,false);
                 return;
             }
+            Domain(dt);
             var input=Controls();
             if(input.sqrMagnitude>.01f) heading=input.normalized;
             Move(hero,cocoon?Vector3.zero:Now<dash?heading*22:input*hero.speed,dt);

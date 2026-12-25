@@ -1,12 +1,12 @@
 name: Evolution Android
-run-name: Evolution Experimental ${{ inputs.version || '0.6.0 Alpha' }}
+run-name: Evolution Experimental ${{ inputs.version || '1.0.0 RC' }}
 on:
   workflow_dispatch:
     inputs:
       version:
         description: Release version
         required: true
-        default: '0.6.0 Alpha'
+        default: '1.0.0 RC'
         type: string
 permissions:
   contents: read
@@ -32,6 +32,6 @@ jobs:
           buildMethod: Evolution.Editor.PrototypeBuild.Build
       - uses: actions/upload-artifact@v4
         with:
-          name: Evolution-Experimental-${{ inputs.version || '0.6.0 Alpha' }}
+          name: Evolution-Experimental-${{ inputs.version || '1.0.0 RC' }}
           path: build/Android/Evolution.apk
           if-no-files-found: error

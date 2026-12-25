@@ -38,6 +38,7 @@ namespace Evolution.Core
                 var t=Input.GetTouch(i);
                 if(t.phase==TouchPhase.Ended||t.phase==TouchPhase.Canceled) continue;
                 var p=ToHud(t.position);
+                if(p.y<98 && t.fingerId!=finger) continue;
                 if(t.phase==TouchPhase.Began && p.x<W*.5f && finger<0)
                 {finger=t.fingerId;origin=p;}
                 if(t.fingerId==finger){stick=Vector2.ClampMagnitude((p-origin)/85,1);found=true;}
@@ -76,14 +77,15 @@ namespace Evolution.Core
             var previous=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector3(Screen.safeArea.xMin,Screen.height-Screen.safeArea.yMax,0),
                 Quaternion.identity,Vector3.one*Scale);
-            Draw();
+            if(page==0) Draw();
+            Field();
             GUI.matrix=previous;
         }
         void Draw()
         {
             var v=hero.life;
             Fill(new Rect(18,16,312,94),Panel);
-            Text(new Rect(18,18,312,30),"EVOLUTION X   /   "+Application.version+" Alpha",19,Aqua);
+            Text(new Rect(18,18,312,30),"EVOLUTION X   /   "+Application.version+" RC",19,Aqua);
             Text(new Rect(18,46,312,32),"Здоровье   "+Mathf.CeilToInt(v.hp)+" / "+v.max,23,Color.white);
             Fill(new Rect(34,84,280,9),Color.gray);
             Fill(new Rect(34,84,280*v.hp/v.max,9),Aqua);
@@ -94,7 +96,7 @@ namespace Evolution.Core
             {
                 if(Choice(new Rect(W/2-160,H/2-50,320,100),"Возродиться",true))
                 {
-                    hero.pos=Vector3.zero; Rebuild(); finger=-1;
+                    hero.pos=state.tier>0?state.basePoint:Vector3.zero; state.satiety=100; Rebuild(); finger=-1;
                     foreach(var e in effects) Release(e.shape);
                     effects.Clear();
                 }
@@ -131,24 +133,25 @@ namespace Evolution.Core
                 }
             if(noticeUntil>Now)
             {
-                Fill(new Rect(W/2-256,121,512,44),Panel);
-                Text(new Rect(W/2-256,121,512,44),notice,20,Aqua);
+                Fill(new Rect(W/2-256,153,512,44),Panel);
+                Text(new Rect(W/2-256,153,512,44),notice,20,Aqua);
             }
             string states=(v.poison>0?"Яд  ":"")+(v.bleed>0?"Кровотечение  ":"")+(v.stun>0?"Оглушение  ":"")+
                 (v.leg>0?"Хромота  ":"")+(v.claw>0?"Потеря лапы":"");
             if(states.Length>0) Text(new Rect(W/2-280,H-70,560,50),states,22,new Color(1,.64f,.35f));
             var center=finger<0?new Vector2(146,H-146):origin;
-            Fill(new Rect(center.x-84,center.y-84,168,168),new Color(.02f,.06f,.1f,.48f));
+            Disc(new Rect(center.x-84,center.y-84,168,168),new Color(.02f,.06f,.1f,.48f));
             var knob=center+stick*68;
-            Fill(new Rect(knob.x-28,knob.y-28,56,56),Aqua);
+            Disc(new Rect(knob.x-28,knob.y-28,56,56),Aqua);
             for(int i=0;i<5;i++)
             {
                 var r=ButtonArea(i);
                 float left=(i==0?hero.attack:i==1?dodge:i==2?shot:i==3?skill:0)-Now;
-                Fill(r,Panel);
-                Fill(new Rect(r.x,r.yMax-6,r.width,6),left>0?Color.gray:i==0?new Color(1,.42f,.22f):Aqua);
+                Disc(r,left>0?Color.gray:i==0?new Color(1,.42f,.22f):Aqua);
+                Disc(new Rect(r.x+3,r.y+3,r.width-6,r.height-6),Panel);
                 string title=i==3&&Rank[5]>0?"Рой":Actions[i];
-                Text(r,left>.5f?title+" "+Mathf.CeilToInt(left):title,i==0?29:22,left>0?Color.gray:Color.white);
+                Symbol(i,r);
+                Text(new Rect(r.x,r.y+13,r.width,r.height),left>.5f?title+" "+Mathf.CeilToInt(left):title,i==0?27:20,left>0?Color.gray:Color.white);
             }
         }
     }
