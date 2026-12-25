@@ -1,9 +1,6 @@
 name: Evolution Android
 run-name: Evolution Experimental ${{ inputs.version || '1.0.0 RC' }}
 on:
-  push:
-    branches: [experimental]
-    paths: ['.github/build-request.txt']
   workflow_dispatch:
     inputs:
       version:
