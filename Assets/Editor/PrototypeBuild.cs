@@ -18,11 +18,11 @@ namespace Evolution.Editor
 
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
-            PlayerSettings.productName = "Evolution";
+            PlayerSettings.productName = "Evolution Experimental";
             PlayerSettings.bundleVersion = "0.6.0";
             PlayerSettings.Android.bundleVersionCode = 60;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.evolution.prototype");
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.evolution.experimental");
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel35;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;

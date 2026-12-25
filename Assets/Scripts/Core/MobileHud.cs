@@ -83,7 +83,7 @@ namespace Evolution.Core
         {
             var v=hero.life;
             Fill(new Rect(18,16,312,94),Panel);
-            Text(new Rect(18,18,312,30),"EVOLUTION   /   "+Application.version+" Alpha",19,Aqua);
+            Text(new Rect(18,18,312,30),"EVOLUTION X   /   "+Application.version+" Alpha",19,Aqua);
             Text(new Rect(18,46,312,32),"Здоровье   "+Mathf.CeilToInt(v.hp)+" / "+v.max,23,Color.white);
             Fill(new Rect(34,84,280,9),Color.gray);
             Fill(new Rect(34,84,280*v.hp/v.max,9),Aqua);
