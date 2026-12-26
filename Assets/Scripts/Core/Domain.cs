@@ -25,7 +25,7 @@ namespace Evolution.Core
             public int[] parts=new int[10],owners=new int[9],strength=new int[9],species=new int[9];
             public int[] stock,level;
             public int rare,legacy;
-            public bool unique;
+            public bool unique,manualAttack;
             public List<Resident> wildlife=new List<Resident>();
         }
         Record state=new Record();
@@ -91,6 +91,19 @@ namespace Evolution.Core
             PlayerPrefs.SetString(SaveId,JsonUtility.ToJson(state));
             PlayerPrefs.Save();
             autosave=Now+16;
+        }
+        bool webHidden;
+        [UnityEngine.Scripting.Preserve]
+        public void WebVisibility(int hidden)
+        {
+            webHidden=hidden!=0;
+            finger=-1;
+            Time.timeScale=webHidden||page!=0?0:1;
+            if(webHidden) Snapshot();
+        }
+        void OnApplicationFocus(bool active)
+        {
+            if(!active){finger=-1;Snapshot();}
         }
         void OnApplicationPause(bool paused){if(paused)Snapshot();}
         void OnApplicationQuit()=>Snapshot();

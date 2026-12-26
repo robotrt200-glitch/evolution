@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
@@ -9,47 +8,49 @@ namespace Evolution.Editor
 {
     public static class PrototypeBuild
     {
-        public static void Build() => BuildApk(Environment.GetEnvironmentVariable("BUILD_PATH"));
-
-        public static void BuildApk(string output)
+        const string Output = "build/WebGL";
+        static string Payload(string suffix)
         {
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
-                throw new BuildFailedException("Select Android as the active build target.");
+            var files = Directory.GetFiles(Path.Combine(Output, "Build"), "*" + suffix);
+            if (files.Length != 1 || new FileInfo(files[0]).Length == 0)
+                throw new BuildFailedException("Expected one WebGL file ending in " + suffix);
+            return "Build/" + Path.GetFileName(files[0]);
+        }
 
-            EditorUserBuildSettings.buildAppBundle = false;
-            EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+        [MenuItem("Evolution/Собрать HTML5")]
+        public static void Build()
+        {
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
+                throw new BuildFailedException("Switch to WebGL before building.");
+
             PlayerSettings.productName = "Evolution";
-            PlayerSettings.bundleVersion = "1.0.0";
-            PlayerSettings.Android.bundleVersionCode = 100;
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.evolution.prototype");
-            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel35;
-            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
-            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
+            PlayerSettings.bundleVersion = "1.1.0";
+            PlayerSettings.runInBackground = false;
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            PlayerSettings.WebGL.decompressionFallback = false;
 
             const string path = "Assets/Scenes/Prototype.unity";
             if (!File.Exists(path))
             {
                 if (!AssetDatabase.IsValidFolder("Assets/Scenes"))
                     AssetDatabase.CreateFolder("Assets", "Scenes");
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                // Keep runtime primitives, colliders and their default material in stripped players.
-                foreach (var type in new[] { UnityEngine.PrimitiveType.Plane, UnityEngine.PrimitiveType.Capsule, UnityEngine.PrimitiveType.Cube })
-                {
-                    var template = UnityEngine.GameObject.CreatePrimitive(type);
-                    template.SetActive(false);
-                }
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
                 if (!EditorSceneManager.SaveScene(scene, path))
-                    throw new BuildFailedException("Could not save " + path);
+                    throw new BuildFailedException("Cannot save " + path);
+                EditorSceneManager.CloseScene(scene, true);
             }
+            Directory.CreateDirectory(Output);
+            var report = BuildPipeline.BuildPlayer(new[] { path }, Output, BuildTarget.WebGL, BuildOptions.None);
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new BuildFailedException("WebGL build failed: " + report.summary.result);
 
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(path, true) };
-            if (string.IsNullOrWhiteSpace(output)) output = "build/Android";
-            Directory.CreateDirectory(output);
-            string apk = Path.Combine(output, "Evolution.apk");
-            var report = BuildPipeline.BuildPlayer(new[] { path }, apk, BuildTarget.Android, BuildOptions.None);
-            if (report.summary.result != BuildResult.Succeeded || !File.Exists(apk) || new FileInfo(apk).Length == 0)
-                throw new BuildFailedException("APK build failed: " + report.summary.result + " at " + apk);
+            string html = File.ReadAllText("Web/index.html")
+                .Replace("@LOADER@", Payload(".loader.js"))
+                .Replace("@FRAMEWORK@", Payload(".framework.js"))
+                .Replace("@DATA@", Payload(".data"))
+                .Replace("@CODE@", Payload(".wasm"))
+                .Replace("@VERSION@", PlayerSettings.bundleVersion);
+            File.WriteAllText(Path.Combine(Output, "index.html"), html);
         }
     }
 }

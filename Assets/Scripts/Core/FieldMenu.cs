@@ -128,7 +128,9 @@ namespace Evolution.Core
                 if(Choice(R(488,225,415,78),state.volume==0?"Звук выключен":"Звук включён",true))
                 {state.volume=1-state.volume;Play(2);}
                 if(Choice(R(40,327,863,78),"Сохранить мир",true)){Snapshot();ToggleMenu(0);Tell("Мир сохранён");}
-                Text(R(20,447,904,66),"Автосохранение каждые 16 секунд и при сворачивании игры.",21,Aqua);
+                if(Choice(R(40,417,863,68),state.manualAttack?"Автоатака выключена":"Автоатака включена",true))
+                    state.manualAttack=!state.manualAttack;
+                Text(R(20,488,904,66),"Автосохранение каждые 16 секунд и при сворачивании игры.",21,Aqua);
             }
             if(Choice(R(24,592,896,64),"Продолжить",true)){ToggleMenu(0);Snapshot();}
         }

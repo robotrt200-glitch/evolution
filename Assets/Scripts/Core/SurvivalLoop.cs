@@ -53,6 +53,9 @@ namespace Evolution.Core
         }
         void Start()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            WebGLInput.captureAllKeyboardInput=false;
+#endif
             paint=new Material(Resources.Load<Shader>("Chitin"));
             Load();
             ReadRecord();
@@ -272,6 +275,21 @@ namespace Evolution.Core
         }
         void Update()
         {
+            if(webHidden) return;
+            if(hero.life.Alive)
+            {
+                if(cocoon && (Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.Escape)))
+                {
+                    Wrap(false);
+                    return;
+                }
+                if(!cocoon && (Input.GetKeyDown(KeyCode.Tab)||Input.GetKeyDown(KeyCode.Escape)))
+                {
+                    ToggleMenu(page==0?1:0);
+                    if(page==0) Snapshot();
+                    return;
+                }
+            }
             if(page!=0) return;
             float dt=Mathf.Min(.08f,Time.deltaTime);
             world.clock=state.clock;

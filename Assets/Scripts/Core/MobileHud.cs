@@ -46,12 +46,38 @@ namespace Evolution.Core
                     if((j==0||t.phase==TouchPhase.Began)&&ButtonArea(j).Contains(p)) Action(j);
             }
             if(!found) finger=-1;
-#if UNITY_EDITOR
-            if(Input.GetMouseButtonDown(0))
-                for(int i=0;i<5;i++) if(ButtonArea(i).Contains(ToHud(Input.mousePosition))) Action(i);
-            if(Input.GetKey(KeyCode.Space)) Action(0);
-            if(finger<0) stick=new Vector2(Input.GetAxisRaw("Horizontal"),-Input.GetAxisRaw("Vertical")).normalized;
-#endif
+            if(Input.touchCount==0)
+            {
+                float wheel=Input.mouseScrollDelta.y;
+                if(wheel!=0)
+                {
+                    state.zoom=Mathf.Clamp(state.zoom-Mathf.Sign(wheel),4,10);
+                    Settings();
+                }
+                var cursor=ToHud(Input.mousePosition);
+                if(Input.GetMouseButton(0) && cursor.y>100 && cursor.y<H && cursor.x>=0 && cursor.x<W)
+                {
+                    int action=0;
+                    for(int i=0;i<5;i++)
+                        if(ButtonArea(i).Contains(cursor)){action=i;break;}
+                    if(action==0 || Input.GetMouseButtonDown(0)) Action(action);
+                }
+                if(Input.GetMouseButtonDown(1)) Action(2);
+            }
+            if(Input.GetKeyDown(KeyCode.Space)) Action(1);
+            if(Input.GetKeyDown(KeyCode.Q)) Action(3);
+            if(Input.GetKeyDown(KeyCode.E)) Action(4);
+            if(finger<0)
+            {
+                float horizontal=(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)?1:0)
+                                -(Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)?1:0);
+                float vertical=(Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow)?1:0)
+                              -(Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.UpArrow)?1:0);
+                stick=Vector2.ClampMagnitude(new Vector2(horizontal,vertical),1);
+            }
+            if(!state.manualAttack && Now>=hero.attack && Nearest(3.1f+.24f*Part(5))!=null)
+                Action(0);
+            if(cocoon) return Vector3.zero;
             return new Vector3(stick.x,0,-stick.y);
         }
         static void Fill(Rect r,Color color)
@@ -85,7 +111,7 @@ namespace Evolution.Core
         {
             var v=hero.life;
             Fill(new Rect(18,16,312,94),Panel);
-            Text(new Rect(18,18,312,30),"EVOLUTION   /   "+Application.version+" RC",19,Aqua);
+            Text(new Rect(18,18,312,30),"EVOLUTION   /   "+Application.version+" WEB",19,Aqua);
             Text(new Rect(18,46,312,32),"Здоровье   "+Mathf.CeilToInt(v.hp)+" / "+v.max,23,Color.white);
             Fill(new Rect(34,84,280,9),Color.gray);
             Fill(new Rect(34,84,280*v.hp/v.max,9),Aqua);

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Evolution • @VERSION@</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#06151a;color:#ecfffa;font:16px/1.45 system-ui,sans-serif;overflow:hidden;user-select:none;overscroll-behavior:none}
+main{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+section{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:12px;background:radial-gradient(ellipse at 50% 30%,#194647,#06151a 75%)}
+[hidden]{display:none}
+svg{width:min(16vh,100px);color:#64f6bd}
+h1{font-size:clamp(24px,6vw,55px);letter-spacing:.18em;margin:.2em 0 .25em .18em}
+p{margin:.5em 0;max-width:44em;color:#c3dfda;font-size:clamp(13px,2.1vw,17px)}
+button{border:none;border-radius:28px;background:#64f6bd;color:#062e2a;padding:12px 38px;font:bold 17px system-ui;cursor:pointer;margin:8px}
+progress{accent-color:#64f6bd;width:72%;height:8px}
+#rotate{display:none}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:grid}}
+</style>
+</head>
+<body>
+<main>
+<canvas id="game" tabindex="0" aria-label="Игровое поле Evolution"></canvas>
+<section id="loading">
+<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+<path d="M50 4C8 21 9 80 50 96C91 80 92 21 50 4Z M50 23V78 M34 35L50 47L66 35 M31 52L50 65L69 52"/>
+</svg>
+<h1>EVOLUTION</h1>
+<p id="hint"></p>
+<progress hidden max="1" value="0"></progress>
+<button id="start">Начать охоту</button>
+<p id="status" role="status">Версия @VERSION@</p>
+</section>
+<section id="rotate">Поверните телефон горизонтально</section>
+</main>
+<script>
+const canvas=document.querySelector('#game'), panel=document.querySelector('#loading');
+const start=document.querySelector('#start'), statusLine=document.querySelector('#status');
+const meter=document.querySelector('progress'), portrait=matchMedia('(orientation:portrait) and (pointer:coarse)');
+document.querySelector('#hint').textContent=matchMedia('(pointer:coarse)').matches
+ ? 'Двигайтесь слева, используйте способности справа. Удар срабатывает автоматически.'
+ : 'WASD — движение · ЛКМ — удар · ПКМ — плевок · Пробел — рывок · Q — особый навык · E — кокон · Tab — меню';
+let game;
+function visibility(){
+ if(game) game.SendMessage('Evolution','WebVisibility',document.hidden||portrait.matches?1:0);
+}
+document.addEventListener('visibilitychange',visibility);
+portrait.addEventListener('change',visibility);
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('pointerdown',()=>canvas.focus());
+canvas.addEventListener('keydown',e=>{if(['Tab','Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()});
+function fail(error){
+ console.error(error);
+ panel.hidden=false;meter.hidden=true;
+ statusLine.textContent='Не удалось загрузить игру. Проверьте соединение и поддержку WebGL 2.';
+ start.textContent='Повторить';start.hidden=false;start.onclick=()=>location.reload();
+}
+start.onclick=()=>{
+ start.hidden=true;meter.hidden=false;statusLine.textContent='Загрузка мира…';
+ const script=document.createElement('script');
+ script.src='@LOADER@';
+ script.onerror=()=>fail(new Error('Unity loader unavailable'));
+ script.onload=async()=>{
+  try{
+   game=await createUnityInstance(canvas,{
+    dataUrl:'@DATA@', frameworkUrl:'@FRAMEWORK@', codeUrl:'@CODE@',
+    streamingAssetsUrl:'StreamingAssets',companyName:'Evolution',productName:'Evolution',
+    productVersion:'@VERSION@',devicePixelRatio:Math.min(devicePixelRatio||1,1.5)
+   },p=>{meter.value=p;statusLine.textContent='Загрузка мира • '+Math.round(p*100)+'%'});
+   panel.hidden=true;canvas.focus();visibility();
+  }catch(error){fail(error)}
+ };
+ document.head.appendChild(script);
+};
+</script>
+</body>
+</html>
