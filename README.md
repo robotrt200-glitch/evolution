@@ -21,6 +21,6 @@
 
 Unity 6000.0.58f2 с WebGL Build Support. В GitHub Actions используется Evolution HTML5. Запуск вручную из main или отдельной командой через изменение .github/build-request.txt. Обычные правки игры сборку не запускают.
 
-В артефакте Evolution-1.2.0-WebGL лежит содержимое build/WebGL. Для запуска нужно разместить index.html и каталог Build рядом на HTTPS-сервере с MIME application/wasm для файлов .wasm. Сжатие в Unity выключено, можно использовать HTTP-сжатие на сервере. Проверка структуры выполняется командой python3 Web/verify.py build/WebGL. Публикация не автоматизирована.
+В артефакте Evolution-1.2.0-WebGL лежит содержимое build/WebGL. Для запуска нужно разместить index.html и каталог Build рядом на HTTPS-сервере с MIME application/wasm для файлов .wasm. Сжатие в Unity выключено, можно использовать HTTP-сжатие на сервере. Проверка структуры выполняется командой python3 Web/verify.py build/WebGL. После включения GitHub Pages с источником GitHub Actions сценарий Evolution Pages публикует последнюю успешную сборку из main. Для повторной публикации без Unity запустите Evolution Pages вручную или обновите .github/pages-request.txt.
 
 [План версий и проверки](Docs/ROADMAP.md)
