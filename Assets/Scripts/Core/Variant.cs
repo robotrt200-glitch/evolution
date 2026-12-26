@@ -17,10 +17,6 @@ namespace Evolution.Core
             var ridge=Ink(0x613552);
             for(int side=-1;side<=1;side+=2)
             {
-                if(family==5||family==11||slots!=null&&slots[8]>0)
-                    for(int i=0;i<4;i++)
-                        s.Oval(new Vector3(side*(.55f+.12f*i),.24f,.21f-.18f*i),.56f,.049f,.16f,
-                            Ink(i%2==0?0x43838f:0x79c6be,.18f),side*(23-i*4),8);
                 if(family==7||family==1)
                     s.Horn(new Vector3(side*.31f,.15f,.6f),new Vector3(side*.43f,.61f,1.51f),.16f,bone);
                 if(family==6||family==9)

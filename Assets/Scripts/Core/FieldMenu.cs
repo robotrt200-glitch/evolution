@@ -57,7 +57,8 @@ namespace Evolution.Core
             if(Choice(new Rect(W/2-101,16,202,58),Beast?"Стая и тело":"Рой и геном",true))
                 ToggleMenu(1);
             Fill(new Rect(18,110,312,34),Panel);
-            Fill(new Rect(32,112,2.84f*state.stamina,4),Aqua);
+            Fill(new Rect(18,110,4,34),Aqua);
+            Fill(new Rect(32,112,2.84f*state.stamina,4),new Color(1,.75f,.36f));
             Text(new Rect(18,116,312,26),"Биомасса "+state.food+(Beast?"   •   Сытость "+(int)state.satiety:"   •   Рой "+GroupSize()),17,Color.white);
             if((hero.pos-Site(zone)).sqrMagnitude<100)
                 Text(new Rect(W-345,106,327,39),state.owners[zone]==0?"Своя территория":"Защита "+state.strength[zone],19,Aqua);

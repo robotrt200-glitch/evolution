@@ -144,7 +144,7 @@ namespace Evolution.Core
         void Settings()
         {
             Application.targetFrameRate=state.quality==0?30:60;
-            view.orthographicSize=Mathf.Min(state.zoom,19f/view.aspect);
+            view.GetComponent<CameraFollow>().zoom=state.zoom;
         }
         void Refresh()
         {

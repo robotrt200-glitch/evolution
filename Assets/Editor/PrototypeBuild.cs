@@ -24,7 +24,7 @@ namespace Evolution.Editor
                 throw new BuildFailedException("Switch to WebGL before building.");
 
             PlayerSettings.productName = "Evolution";
-            PlayerSettings.bundleVersion = "1.1.0";
+            PlayerSettings.bundleVersion = "1.2.0";
             PlayerSettings.runInBackground = false;
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
             PlayerSettings.WebGL.decompressionFallback = false;

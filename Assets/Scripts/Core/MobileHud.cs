@@ -8,7 +8,7 @@ namespace Evolution.Core
         static readonly string[] Names={"Хищник","Броня","Токсин","Паразит","Псионик","Рой","Сердце улья"};
         static readonly string[] Benefits={"Когти, скорость, кровотечение","Защита и запас здоровья","Яд и усиление плевка","Лечение при ударе","Оглушение и контроль","Призыв помощника","+55 здоровья и регенерация"};
         static readonly string[] Actions={"Удар","Рывок","Плевок","Разум","Кокон"};
-        static readonly Color Panel=new Color(.025f,.055f,.092f,.91f);
+        static readonly Color Panel=new Color(.025f,.077f,.095f,.88f);
         static readonly Color Aqua=new Color(.23f,1,.84f);
         int finger=-1;
         Vector2 origin, stick;
@@ -111,11 +111,14 @@ namespace Evolution.Core
         {
             var v=hero.life;
             Fill(new Rect(18,16,312,94),Panel);
+            Fill(new Rect(18,16,4,94),Aqua);
             Text(new Rect(18,18,312,30),"EVOLUTION   /   "+Application.version+" WEB",19,Aqua);
             Text(new Rect(18,46,312,32),"Здоровье   "+Mathf.CeilToInt(v.hp)+" / "+v.max,23,Color.white);
-            Fill(new Rect(34,84,280,9),Color.gray);
+            Fill(new Rect(34,84,280,9),new Color(.31f,.16f,.19f));
             Fill(new Rect(34,84,280*v.hp/v.max,9),Aqua);
+            for(int i=1;i<10;i++) Fill(new Rect(34+i*28,84,2,9),Panel);
             Fill(new Rect(W-344,16,326,82),Panel);
+            Fill(new Rect(W-22,16,4,82),Ink(Variant.Tint[PrototypeWorld.Zone(hero.pos)],1));
             Text(new Rect(W-344,18,326,38),PrototypeWorld.Names[PrototypeWorld.Zone(hero.pos)],22,Color.white);
             Text(new Rect(W-344,54,326,34),(world.night?"Ночь":"День")+(world.wet?"  •  Ливень":"  •  Ясно"),19,Aqua);
             if(!v.Alive)
@@ -152,7 +155,9 @@ namespace Evolution.Core
                 foreach(var a in animals)
                 {
                     if(!a.life.Alive || (!a.rare && !a.Allied && a.life.hp>=a.life.max)) continue;
-                    var point=ToHud(view.WorldToScreenPoint(a.pos+Vector3.up*1.85f));
+                    var point=ToHud(view.WorldToScreenPoint(a.rig.root.position+Vector3.up*(1.55f*a.rig.root.localScale.y)));
+                    if(point.x<0||point.x>W||point.y<0||point.y>H) continue;
+                    if(a.boss) Text(new Rect(point.x-116,point.y-29,232,26),Variant.Name(a.family,a.region),17,Color.yellow);
                     Fill(new Rect(point.x-31,point.y,62,7),Panel);
                     Fill(new Rect(point.x-30,point.y+1,60*a.life.hp/a.life.max,5),
                         a.Allied?Aqua:a.rare?Color.yellow:new Color(1,.38f,.21f));
@@ -166,14 +171,17 @@ namespace Evolution.Core
                 (v.leg>0?"Хромота  ":"")+(v.claw>0?"Потеря лапы":"");
             if(states.Length>0) Text(new Rect(W/2-280,H-70,560,50),states,22,new Color(1,.64f,.35f));
             var center=finger<0?new Vector2(146,H-146):origin;
-            Disc(new Rect(center.x-84,center.y-84,168,168),new Color(.02f,.06f,.1f,.48f));
+            Disc(new Rect(center.x-84,center.y-84,168,168),new Color(.34f,.93f,.74f,.38f));
+            Disc(new Rect(center.x-81,center.y-81,162,162),new Color(.02f,.06f,.1f,.66f));
             var knob=center+stick*68;
             Disc(new Rect(knob.x-28,knob.y-28,56,56),Aqua);
             for(int i=0;i<5;i++)
             {
                 var r=ButtonArea(i);
                 float left=(i==0?hero.attack:i==1?dodge:i==2?shot:i==3?skill:0)-Now;
-                Disc(r,left>0?Color.gray:i==0?new Color(1,.42f,.22f):Aqua);
+                Color accent=i==0?new Color(1,.47f,.27f):i==2?new Color(.72f,.91f,.33f):
+                    i==3?new Color(.76f,.6f,1):Aqua;
+                Disc(r,left>0?Color.gray:accent);
                 Disc(new Rect(r.x+3,r.y+3,r.width-6,r.height-6),Panel);
                 string title=i==3&&Rank[5]>0?"Рой":Actions[i];
                 Symbol(i,r);

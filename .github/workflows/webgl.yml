@@ -1,5 +1,5 @@
 name: Evolution HTML5
-run-name: Evolution 1.1.0 WebGL
+run-name: Evolution 1.2.0 WebGL
 on:
   workflow_dispatch:
   push:
@@ -29,6 +29,6 @@ jobs:
         run: python3 Web/verify.py build/WebGL
       - uses: actions/upload-artifact@v4
         with:
-          name: Evolution-1.1.0-WebGL
+          name: Evolution-1.2.0-WebGL
           path: build/WebGL/
           if-no-files-found: error

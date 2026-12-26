@@ -8,7 +8,7 @@ namespace Evolution.Core
     {
         const int Tile=20;
         public static readonly string[] Names={"Первобытные джунгли","Кислотные болота","Грибной лес","Костяные пустоши","Вулканические земли","Лазурные отмели","Янтарная саванна","Подземные своды","Ледяная кромка"};
-        static readonly int[] Soil={0x235245,0x596830,0x463b63,0x826550,0x452833,0x195d70,0x896432,0x28213e,0x668192};
+        static readonly int[] Soil={0x286657,0x606d36,0x55457b,0x96684b,0x543248,0x21788b,0xab7138,0x393357,0x7f9fab};
         static readonly int[] Bloom={0x65efaa,0xe2ff58,0xff83e5,0xffdfaa,0xff6327,0x58dbf3,0xffbb33,0xa890fa,0xccf7ff};
         readonly Dictionary<Vector2Int,Transform> tiles=new Dictionary<Vector2Int,Transform>();
         readonly List<Vector2Int> expired=new List<Vector2Int>();
@@ -34,8 +34,11 @@ namespace Evolution.Core
             for(int y=0;y<128;y++)
                 for(int x=0;x<128;x++)
                 {
-                    float t=(float)noise.NextDouble()*.48f+.52f*Mathf.PerlinNoise(x*.11f,y*.11f);
-                    tex.SetPixel(x,y,new Color(t,t,t));
+                    float u=x/128f,v=y/128f;
+                    float t=Mathf.Lerp(
+                        Mathf.Lerp(Mathf.PerlinNoise(31+u*7,31+v*7),Mathf.PerlinNoise(24+u*7,31+v*7),u),
+                        Mathf.Lerp(Mathf.PerlinNoise(31+u*7,24+v*7),Mathf.PerlinNoise(24+u*7,24+v*7),u),v);
+                    tex.SetPixel(x,y,new Color(t,(float)noise.NextDouble(),t));
                 }
             tex.Apply(true,true);
             paint.SetTexture("_Grain",tex);
@@ -94,6 +97,7 @@ namespace Evolution.Core
             float t=clock*.0314f;
             float sun=.5f+.5f*Mathf.Cos(t);
             night=sun<.31f;
+            paint.SetVector("_Focus",new Vector4(pos.x,pos.y,pos.z,1));
             paint.SetVector("_Star",new Vector4(.6f*Mathf.Sin(t),.78f,-.5f,(.18f+.82f*sun)*(wet?.69f:1)));
         }
         public Vector3 Walk(Vector3 p)
@@ -108,25 +112,60 @@ namespace Evolution.Core
             p.y=Height(p);
             return p;
         }
+        static void Pool(Sculpt s,Vector3 p,int zone)
+        {
+            s.surface=Surface.Water;
+            Color deep=Ink(zone==1?0x49722e:zone==4?0xbb3726:0x125372,.12f);
+            Color rim=Ink(zone==1?0xbcdd5b:zone==4?0xffaf3c:0x54d9c9,.26f);
+            int center=s.Point(p+Vector3.up*.067f,deep);
+            const int count=24;
+            for(int j=1;j<=4;j++)
+                for(int k=0;k<count;k++)
+                {
+                    float t=k*2*Mathf.PI/count, f=j*.25f;
+                    float r=f*(1+.1f*Mathf.Sin(3*t+p.x)+.075f*Mathf.Cos(5*t+p.z));
+                    var q=p+new Vector3(Mathf.Cos(t)*r*2.15f,0,Mathf.Sin(t)*r*1.52f);
+                    q.y=Height(q)+.063f;
+                    int a=s.Point(q,Color.Lerp(deep,rim,f*f),f);
+                    int b=k==count-1?a-count+1:a+1;
+                    if(j==1) s.Face(center,b,a);
+                    else
+                    {
+                        s.Face(a-count,b-count,a);
+                        s.Face(a,b-count,b);
+                    }
+                }
+            s.surface=Surface.Solid;
+        }
+        static Color SoilAt(Vector3 p)
+        {
+            float x=(p.x+.65f*p.z+8*Mathf.Sin(p.z*.11f))/48f;
+            int k=Mathf.FloorToInt(x);
+            int i=(k%9+9)%9;
+            float t=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.39f,.61f,x-k));
+            var c=Color.Lerp(Ink(Soil[i]),Ink(Soil[(i+1)%9]),t);
+            float patch=Mathf.PerlinNoise(p.x*.31f+48,p.z*.31f+86);
+            return c*(.69f+p.y*.23f+.45f*patch);
+        }
         void Generate(Vector2Int k)
         {
             var rand=new System.Random(unchecked(k.x*73856093 ^ k.y*19349663 ^ 1831));
             float Rand(float n)=>(float)rand.NextDouble()*n;
             var start=new Vector3(k.x*Tile,0,k.y*Tile);
             var s=new Sculpt();
+            s.surface=Surface.Soil;
             const int N=32;
             for(int z=0;z<=N;z++)
                 for(int x=0;x<=N;x++)
                 {
                     var p=start+new Vector3(x,0,z)*(Tile/(float)N);
                     p.y=Height(p);
-                    var c=Color.Lerp(Ink(Soil[Zone(p-Vector3.right*3)]),Ink(Soil[Zone(p+Vector3.right*3)]),.5f);
-                    c*=.64f+p.y*.46f+.32f*Mathf.PerlinNoise(p.x*.8f,p.z*.8f);
-                    int a=s.Point(p,c);
+                    int a=s.Point(p,SoilAt(p));
                     if(z*x==0) continue;
                     s.Face(a-N-2,a-1,a);
                     s.Face(a-N-2,a,a-N-1);
                 }
+            s.surface=Surface.Solid;
             stones[k]=new List<Vector3>();
             for(int i=0;i<45;i++)
             {
@@ -137,10 +176,9 @@ namespace Evolution.Core
                 var glow=Ink(Bloom[zone],.27f);
                 var stem=Color.Lerp(Ink(Soil[zone]),Ink(Bloom[zone]),.31f);
                 float h=.31f+Rand(.97f);
-                if(zone==5 && i%5==0)
+                if(i==0 || zone==5 && i%5==0)
                 {
-                    s.Oval(p,2.38f,.115f,1.92f,Ink(0x1e8894,.12f),0,0,17);
-                    for(int j=0;j<4;j++) s.Oval(p+new Vector3(.84f*j-1.3f,.11f,.3f),.36f,.023f,.055f,Ink(0x6abfc8,.25f));
+                    Pool(s,p,zone);
                     continue;
                 }
                 if(zone==7 && i%6==0)
@@ -149,29 +187,31 @@ namespace Evolution.Core
                     s.Horn(p,p+new Vector3(.45f,h,.45f),.34f,glow);
                     continue;
                 }
-                if(i==0)
-                {
-                    s.Oval(p,2.1f,.14f,1.48f,zone==1?glow:Ink(0x17778e,.32f),0,0,18);
-                    continue;
-                }
                 if(i<5)
                 {
                     stones[k].Add(p);
-                    s.Oval(p,.86f,h,.74f,Ink(0x3e4151),Rand(40));
+                    s.Oval(p,.86f,h,.74f,Color.Lerp(Ink(0x343349),stem,.14f),Rand(40),0,7);
+                    for(int n=0;n<3;n++)
+                    {
+                        var basePoint=p+new Vector3(.28f*n-.33f,.08f,-.41f);
+                        s.Horn(basePoint,basePoint+new Vector3(.19f*n-.18f,h*(1.12f-.19f*n),-.17f),.16f,n==1?glow:stem);
+                    }
                     s.Oval(p+Vector3.right*.52f,.54f,h*.69f,.5f,Ink(0x616377),-21);
                     continue;
                 }
                 if((zone==0||zone==6) && i%6==0)
                 {
                     var top=p+Vector3.up*(1.3f+h);
-                    s.Oval(p+Vector3.up*h,.17f,1.35f,.2f,Ink(0x483433),9);
+                    s.Horn(p-Vector3.up*.1f,top+Vector3.up*.16f,.31f,Ink(0x583449));
+                    s.surface=Surface.Leaf;
                     for(int j=0;j<7;j++)
                     {
                         var dir=new Vector3(Mathf.Sin(j*2.4f),0,Mathf.Cos(j*2.4f));
                         var tip=top+dir*(.8f+Rand(.6f))-Vector3.up*Rand(.48f);
-                        s.Horn(top,tip,.29f,j%2==0?stem:Ink(Soil[zone]));
+                        s.Blade(top,tip,.34f,.45f,Ink(0x194243),j%2==0?stem:glow,1);
                         s.Horn(tip,tip-Vector3.up*Rand(1.3f),.034f,stem);
                     }
+                    s.surface=Surface.Solid;
                 }
                 else if(zone==3 && i%4==0)
                 {
@@ -181,14 +221,22 @@ namespace Evolution.Core
                 else if(zone==2 && i%3==0)
                 {
                     s.Oval(p,.14f,h,.14f,stem);
-                    s.Oval(p+Vector3.up*h,.66f,.26f,.59f,stem,10,0,16);
-                    for(int j=0;j<7;j++) s.Oval(p+new Vector3(.38f*Mathf.Sin(j),h+.21f,.31f*Mathf.Cos(j)),.085f,.046f,.06f,glow);
+                    s.Oval(p+Vector3.up*h,.67f,.13f,.61f,glow,10,0,12);
+                    s.Oval(p+Vector3.up*(h+.1f),.64f,.28f,.58f,Ink(0x973b86),10,0,12);
+                    for(int j=0;j<7;j++) s.Oval(p+new Vector3(.38f*Mathf.Sin(j),h+.32f,.31f*Mathf.Cos(j)),.085f,.046f,.06f,glow);
                 }
                 else for(int j=0;j<5;j++)
                 {
                     float a=j*2.4f;
                     var tip=p+new Vector3(.48f*Mathf.Sin(a),h*(.35f+Rand(.78f)),.48f*Mathf.Cos(a));
-                    s.Horn(p-Vector3.up*.085f,tip,zone==3?.1f:.18f,j==0?glow:stem);
+                    if(zone==4||zone==8||zone==7||zone==3)
+                        s.Horn(p-Vector3.up*.085f,tip,zone==3?.08f:.16f,j==0?glow:stem);
+                    else
+                    {
+                        s.surface=Surface.Leaf;
+                        s.Blade(p-Vector3.up*.08f,tip,.12f,.19f,Ink(Soil[zone])*.5f,j==0?glow:stem,1);
+                        s.surface=Surface.Solid;
+                    }
                     if(j==0) s.Oval(tip,.071f,.105f,.071f,glow);
                 }
             }

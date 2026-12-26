@@ -26,6 +26,7 @@ namespace Evolution.Core
         sealed class Effect
         {
             public Transform shape;
+            public Vector3 start;
             public Animal target;
             public float ttl;
             public bool gene;
@@ -150,10 +151,14 @@ namespace Evolution.Core
         {
             var s=new Sculpt();
             s.Oval(Vector3.zero,.16f,.16f,.2f,Ink(color,1));
-            for(int i=0;i<5;i++) s.Oval(Ring(.26f),.055f,.065f,.052f,Ink(color,1));
+            for(int i=0;i<8;i++)
+            {
+                float t=i*.89f;
+                s.Oval(new Vector3(.2f*Mathf.Sin(t),.063f*i-.21f,.2f*Mathf.Cos(t)),.054f,.062f,.054f,Ink(color,1));
+            }
             var obj=s.Make(null,gene?"Геном":"Кислота");
             obj.position=from+Vector3.up*.62f;
-            effects.Add(new Effect{shape=obj,target=target,ttl=2,gene=gene});
+            effects.Add(new Effect{start=obj.position,shape=obj,target=target,ttl=2,gene=gene});
         }
         void Effects(float dt)
         {
@@ -161,7 +166,14 @@ namespace Evolution.Core
             {
                 var e=effects[i];
                 var end=e.target.pos+Vector3.up*.6f;
-                e.shape.position=Vector3.MoveTowards(e.shape.position,end,dt*16);
+                if(e.gene)
+                {
+                    float f=Mathf.Clamp01((2-e.ttl+dt)*2.65f);
+                    float arc=4*f*(1-f);
+                    e.shape.position=Vector3.Lerp(e.start,end,f)+new Vector3(.43f,1.28f,0)*arc;
+                    e.shape.localScale=Vector3.one*(1+.34f*arc-.7f*f);
+                }
+                else e.shape.position=Vector3.MoveTowards(e.shape.position,end,dt*16);
                 e.shape.Rotate(0,dt*430,0);
                 if((e.ttl-=dt)>0 && (e.shape.position-end).sqrMagnitude>.04f && e.target.life.Alive) continue;
                 if(!e.gene && e.ttl>0 && hero.life.Alive && e.target.life.Alive)
@@ -180,6 +192,7 @@ namespace Evolution.Core
             if(b==hero && !hero.life.Alive) return;
             if(!b.life.Hit(damage,Random.value<.5f,toxic,cut,
                 a.type==4?.45f:(mine&&Rank[4]>0?.18f:0))) return;
+            b.rig.Impact();
             a.fed=Now; a.hunger=0;
             if(a.Allied && b!=hero) b.credit=true;
             if(mine && Rank[3]>0) a.life.hp=Mathf.Min(a.life.max,a.life.hp+2*Rank[3]);
