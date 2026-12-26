@@ -34,10 +34,13 @@ namespace Evolution.Editor
             {
                 if (!AssetDatabase.IsValidFolder("Assets/Scenes"))
                     AssetDatabase.CreateFolder("Assets", "Scenes");
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                // Unity starts CI with an untitled scene. Preserve open scenes in the editor.
+                var mode = UnityEngine.Application.isBatchMode ? NewSceneMode.Single : NewSceneMode.Additive;
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, mode);
                 if (!EditorSceneManager.SaveScene(scene, path))
                     throw new BuildFailedException("Cannot save " + path);
-                EditorSceneManager.CloseScene(scene, true);
+                if (mode == NewSceneMode.Additive)
+                    EditorSceneManager.CloseScene(scene, true);
             }
             Directory.CreateDirectory(Output);
             var report = BuildPipeline.BuildPlayer(new[] { path }, Output, BuildTarget.WebGL, BuildOptions.None);
